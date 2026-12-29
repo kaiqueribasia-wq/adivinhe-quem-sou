@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Adivinhe quem sou</title>
+<meta name="description" content="Jogo de adivinhação em salas com os amigos: um jogador é o personagem, os outros perguntam e chutam.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd23f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#2b1030);--ink:light-dark(#2b1030,#fff3cf);--card:light-dark(#fff,#43204a);--red:#d1263a;--soft:light-dark(#5f3a10,#dcc0df);--btn:light-dark(#2b1030,#ffd23f);--btnink:light-dark(#fff,#2b1030);--ok:light-dark(#00695f,#6fe0cf);--bad:light-dark(#a3122a,#ffa3ad)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:14px 16px 32px;display:grid;gap:14px}
+h1,h2,.big{font:400 34px/1.05 "Lilita One",Nunito,sans-serif;margin:0;text-wrap:balance}
+p{margin:0}
+#top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+#top h1{font-size:23px}
+#info{text-align:right;font-weight:800;font-size:15px;line-height:1.25}
+#stage{position:relative;height:clamp(240px,40vh,400px);border-radius:18px;overflow:hidden;background:#17a398;border:6px solid #8f1427}
+#spot{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-160px;border-radius:50%;background:#ffe98a}
+#floor{position:absolute;inset:auto 0 0;height:15%;background:#b5651d;border-top:5px solid #d98534}
+#who{position:absolute;inset:26px 0 0;display:grid;place-items:end center}
+#who svg{height:100%;width:auto;display:block}
+.dark svg{filter:brightness(0)}
+.cur{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(90deg,#a3172c 0 9px,#d1263a 9px 24px,#e8485a 24px 30px,#d1263a 30px 40px);transition:transform .6s ease-out}
+#cl{left:0;border-right:5px solid #ffd23f}#cr{right:0;border-left:5px solid #ffd23f}
+#val{position:absolute;inset:0 0 auto;height:26px;background:radial-gradient(circle at 20px 0,#8f1427 22px,transparent 23px) 0 0/40px 26px}
+#q{position:absolute;inset:0;display:grid;place-items:center;font:400 90px/1 "Lilita One",sans-serif;color:#ffd23f;pointer-events:none}
+section{display:grid;gap:14px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0 0 6px;font-weight:800}
+button{font:800 17px/1.2 Nunito,sans-serif;min-height:48px;padding:10px 16px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.go{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.wide{width:100%;min-height:54px;font-size:19px}
+button:focus-visible,input:focus-visible{outline:3px solid #17a398;outline-offset:2px}
+.row button{flex:1 1 auto}
+#clue{background:var(--card);border-radius:16px;padding:14px 16px}
+#clue p:first-child{font-size:15px;color:var(--soft);font-weight:800}
+#ctext{font-size:21px;line-height:1.3;font-weight:800}
+form{display:flex;gap:8px}
+input{flex:1;font:800 18px Nunito,sans-serif;min-height:52px;padding:8px 14px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+input::placeholder{color:var(--soft);opacity:1}
+#alts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#alts button{background:var(--card)}
+#msg{font-weight:800;color:var(--bad)}#msg:empty{display:none}
+#old{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:16px}
+#old li{padding-left:16px;position:relative}#old li:before{content:"";position:absolute;left:2px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+#verdict{font-weight:800;color:var(--ok)}#verdict.no{color:var(--bad)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+#list div{background:var(--card);border-radius:14px;overflow:hidden;text-align:center;font-size:14px;line-height:1.2;padding-bottom:8px}
+#list span{display:block;background:#17a398;margin-bottom:6px}#list svg{width:80%;display:block;margin:auto}
+#list b{display:block;font-weight:800;padding:0 4px}
+.rk{display:grid;gap:8px}.rk div{display:flex;justify-content:space-between;font-weight:800;border-radius:12px;padding:10px 14px;background:var(--card)}
+.rk div.win{background:var(--red);color:#fff}
+@media(min-width:900px){main{grid-template-columns:1.1fr 1fr;column-gap:28px;padding-top:28px}#top{grid-column:1/-1}#top h1{font-size:34px}#stage{height:min(66vh,540px)}#spot{width:440px;height:440px;margin:-230px}}
+@media(prefers-reduced-motion:reduce){.cur{transition:none}}
+#stage{height:clamp(190px,30vh,400px)}
+.sub{font-weight:800;font-size:15px;color:var(--soft)}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+label{font-weight:800;display:grid;gap:6px}
+input,textarea{width:100%}textarea{font:600 17px/1.4 Nunito,sans-serif;min-height:120px;padding:10px 14px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+#code,#rcode{letter-spacing:.18em;text-transform:uppercase}
+#rcode{font:400 52px/1 "Lilita One",sans-serif}
+#people{display:grid;gap:6px}#people div{display:flex;align-items:center;gap:10px;font-weight:800;min-height:40px}
+#people i{width:12px;height:12px;border-radius:50%;background:#17a398;flex:none}#people .off{opacity:.55}#people .off i{background:#999}
+#people span{flex:1;overflow-wrap:anywhere}#people button{min-height:44px;padding:6px 12px;font-size:15px}
+button:disabled{opacity:.5;cursor:default}
+#clock{font:400 30px/1 "Lilita One",sans-serif}#clock.hot{color:var(--bad)}
+#feed{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#feed li{background:var(--card);border-radius:14px;padding:10px 14px;overflow-wrap:anywhere}
+#feed li.c{background:#17a398;color:#06231f;font-weight:800}
+#feed .row{margin-top:8px}#feed .row button{padding:8px 6px;min-height:46px}
+#feed b.a{display:inline-block;margin-left:6px;padding:0 10px;border-radius:9px;background:var(--btn);color:var(--btnink)}
+.rk div small{font-weight:600;font-size:15px}
+#net{position:sticky;top:0;z-index:2;background:#8f1427;color:#fff;text-align:center;padding:8px 16px;font-weight:800;font-size:15px}
+@media(min-width:900px){#stage{height:min(60vh,520px)}}
+</style></head><body>
+<div id="net" role="status" hidden></div>
+<main>
+<header id="top"><h1>Adivinhe quem sou</h1><p id="info"></p></header>
+<div id="stage" role="img" aria-label="Palco"><div id="spot"></div><div id="floor"></div><div id="who"></div><div class="cur" id="cl"></div><div class="cur" id="cr"></div><div id="val"></div><div id="q" aria-hidden="true">?</div></div>
+
+<section id="home">
+<p>Um de vocês é o personagem. Os outros fazem perguntas e tentam adivinhar quem é.</p>
+<label>Seu nome<input id="nome" maxlength="18" autocomplete="nickname" placeholder="Como vão te chamar?"></label>
+<label>Código da sala<input id="code" maxlength="5" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label>
+<button class="go wide" id="enter">Entrar na sala</button>
+<button id="create">Criar uma sala nova</button>
+<p id="err" role="alert" style="font-weight:800;color:var(--bad)"></p>
+</section>
+
+<section id="lobby" hidden>
+<div class="card"><p class="sub">Código da sala</p><p id="rcode"></p><button class="go" id="share">Convidar amigos</button></div>
+<div class="card"><p class="sub" id="pcount"></p><div id="people"></div></div>
+<div class="card" id="seecfg"><p class="sub">Partida escolhida pelo administrador</p><p id="cfgtext" style="font-weight:800"></p></div>
+<div id="cfg" style="display:grid;gap:14px">
+<fieldset><legend>Tema</legend><div class="row" id="ths"></div></fieldset>
+<label id="ownbox">Escreva um nome por linha<textarea id="own" placeholder="Tia Lúcia&#10;Nosso professor de química&#10;Bar do Zé"></textarea></label>
+<fieldset id="tybox"><legend>O que vale adivinhar</legend><div class="row" id="tys"></div></fieldset>
+<fieldset id="lvbox"><legend>Dificuldade</legend><div class="row" id="lvs"></div></fieldset>
+<fieldset><legend>Tempo de cada rodada</legend><div class="row" id="mis"></div></fieldset>
+<fieldset><legend>Vezes que cada um será o personagem</legend><div class="row" id="trs"></div></fieldset>
+<button class="go wide" id="start">Começar</button><p id="why" class="sub"></p>
+</div>
+<button id="leave">Sair da sala</button>
+</section>
+
+<section id="round" hidden>
+<div class="card" id="clue"><p class="sub" id="cnum"></p><p id="ctext"></p></div>
+<div id="starbox" class="row"><button class="go" id="give"></button><button id="swap">Trocar carta</button></div>
+<div id="askbox" style="display:grid;gap:8px"><input id="say" aria-label="Pergunta ou palpite" maxlength="90" autocomplete="off" enterkeyhint="send" placeholder="Você é brasileiro?"><div class="row"><button id="ask">Perguntar</button><button class="go" id="guess"></button></div></div>
+<p id="msg" role="status"></p>
+<ul id="feed" aria-live="polite"></ul>
+<button id="skip">Encerrar esta rodada</button>
+</section>
+
+<section id="reveal" hidden>
+<p id="verdict"></p><h2 id="name"></h2><p id="fact"></p><div id="rank1" class="rk"></div>
+<button class="go wide" id="next"></button><p id="wait" class="sub">Esperando o administrador continuar.</p>
+</section>
+
+<section id="end" hidden>
+<h2 id="dt"></h2><div id="rank2" class="rk"></div><div id="list"></div>
+<button class="go wide" id="again">Voltar para a sala</button><p id="wait2" class="sub">Esperando o administrador abrir outra partida.</p>
+</section>
+</main>
+<script src="mqtt.min.js"></script><script src="cartas.js"></script><script src="jogo.js"></script>
+</body></html>
