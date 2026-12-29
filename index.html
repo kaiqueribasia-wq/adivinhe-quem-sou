@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Adivinhe quem sou</title>
-<meta name="description" content="Jogo de adivinhação em salas com os amigos: um jogador é o personagem, os outros perguntam e chutam.">
+<meta name="description" content="Jogo de adivinhação em salas com os amigos: só os amigos veem quem você é, e você faz perguntas até descobrir.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffd23f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
@@ -38,7 +38,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #17a398;outline-offse
 .row button{flex:1 1 auto}
 #clue{background:var(--card);border-radius:16px;padding:14px 16px}
 #clue p:first-child{font-size:15px;color:var(--soft);font-weight:800}
-#ctext{font-size:21px;line-height:1.3;font-weight:800}
+#ctext{font:400 40px/1.05 "Lilita One",sans-serif;overflow-wrap:break-word}
 form{display:flex;gap:8px}
 input{flex:1;font:800 18px Nunito,sans-serif;min-height:52px;padding:8px 14px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
 input::placeholder{color:var(--soft);opacity:1}
@@ -68,12 +68,11 @@ input,textarea{width:100%}textarea{font:600 17px/1.4 Nunito,sans-serif;min-heigh
 #people span{flex:1;overflow-wrap:anywhere}#people button{min-height:44px;padding:6px 12px;font-size:15px}
 button:disabled{opacity:.5;cursor:default}
 #clock{font:400 30px/1 "Lilita One",sans-serif}#clock.hot{color:var(--bad)}
-#feed{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-#feed li{background:var(--card);border-radius:14px;padding:10px 14px;overflow-wrap:anywhere}
-#feed li.c{background:#17a398;color:#06231f;font-weight:800}
-#feed .row{margin-top:8px}#feed .row button{padding:8px 6px;min-height:46px}
-#feed b.a{display:inline-block;margin-left:6px;padding:0 10px;border-radius:9px;background:var(--btn);color:var(--btnink)}
-.rk div small{font-weight:600;font-size:15px}
+#face{position:fixed;inset:0;z-index:3;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:14px;padding:16px;text-align:center;overflow:auto}
+#ftop{font-weight:800;font-size:20px}
+#fname{font:400 clamp(52px,17vw,150px)/1 "Lilita One",sans-serif;text-wrap:balance}
+#fbtn button{min-height:68px;font-size:22px}
+@media(orientation:landscape) and (max-height:520px){#face{gap:10px}#fname{font-size:clamp(44px,24vh,120px)}}
 #net{position:sticky;top:0;z-index:2;background:#8f1427;color:#fff;text-align:center;padding:8px 16px;font-weight:800;font-size:15px}
 @media(min-width:900px){#stage{height:min(60vh,520px)}}
 </style></head><body>
@@ -83,7 +82,7 @@ button:disabled{opacity:.5;cursor:default}
 <div id="stage" role="img" aria-label="Palco"><div id="spot"></div><div id="floor"></div><div id="who"></div><div class="cur" id="cl"></div><div class="cur" id="cr"></div><div id="val"></div><div id="q" aria-hidden="true">?</div></div>
 
 <section id="home">
-<p>Um de vocês é o personagem. Os outros fazem perguntas e tentam adivinhar quem é.</p>
+<p>Na sua vez, todos veem quem você é, menos você. Faça perguntas em voz alta e descubra. Cada acerto vale 1 ponto; errou, passa a vez.</p>
 <label>Seu nome<input id="nome" maxlength="18" autocomplete="nickname" placeholder="Como vão te chamar?"></label>
 <label>Código da sala<input id="code" maxlength="5" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label>
 <button class="go wide" id="enter">Entrar na sala</button>
@@ -101,24 +100,20 @@ button:disabled{opacity:.5;cursor:default}
 <fieldset id="tybox"><legend>O que vale adivinhar</legend><div class="row" id="tys"></div></fieldset>
 <fieldset id="lvbox"><legend>Dificuldade</legend><div class="row" id="lvs"></div></fieldset>
 <fieldset><legend>Tempo de cada rodada</legend><div class="row" id="mis"></div></fieldset>
-<fieldset><legend>Vezes que cada um será o personagem</legend><div class="row" id="trs"></div></fieldset>
+<fieldset><legend>Vezes que cada um joga</legend><div class="row" id="trs"></div></fieldset>
 <button class="go wide" id="start">Começar</button><p id="why" class="sub"></p>
 </div>
 <button id="leave">Sair da sala</button>
 </section>
 
 <section id="round" hidden>
-<div class="card" id="clue"><p class="sub" id="cnum"></p><p id="ctext"></p></div>
-<div id="starbox" class="row"><button class="go" id="give"></button><button id="swap">Trocar carta</button></div>
-<div id="askbox" style="display:grid;gap:8px"><input id="say" aria-label="Pergunta ou palpite" maxlength="90" autocomplete="off" enterkeyhint="send" placeholder="Você é brasileiro?"><div class="row"><button id="ask">Perguntar</button><button class="go" id="guess"></button></div></div>
-<p id="msg" role="status"></p>
-<ul id="feed" aria-live="polite"></ul>
+<div class="card" id="clue"><p class="sub" id="cnum"></p><p id="ctext"></p><p id="chow"></p></div>
 <button id="skip">Encerrar esta rodada</button>
 </section>
 
 <section id="reveal" hidden>
 <p id="verdict"></p><h2 id="name"></h2><p id="fact"></p><div id="rank1" class="rk"></div>
-<button class="go wide" id="next"></button><p id="wait" class="sub">Esperando o administrador continuar.</p>
+<button class="go wide" id="next"></button><p id="wait" class="sub">O próximo jogador já vai começar.</p>
 </section>
 
 <section id="end" hidden>
@@ -126,5 +121,8 @@ button:disabled{opacity:.5;cursor:default}
 <button class="go wide" id="again">Voltar para a sala</button><p id="wait2" class="sub">Esperando o administrador abrir outra partida.</p>
 </section>
 </main>
-<script src="mqtt.min.js"></script><script src="cartas.js"></script><script src="jogo.js"></script>
+<div id="face" hidden><p id="ftop"></p><p id="fname"></p>
+<button class="go wide" id="turn">Mostrar aos amigos</button>
+<div class="row" id="fbtn"><button class="go" data-ok="1">Acertei</button><button data-ok="0">Finalizar</button></div></div>
+<script src="mqtt.min.js?v=4"></script><script src="cartas.js?v=4"></script><script src="jogo.js?v=4"></script>
 </body></html>

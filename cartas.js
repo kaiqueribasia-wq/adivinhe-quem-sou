@@ -1,4 +1,4 @@
-/* Cartas, desenhos e comparação de palpites */
+/* Cartas, dicas e desenhos */
 const P=(d,f,x='')=>`<path d="${d}" fill="${f}" ${x}/>`,E=(x,y,a,b,f)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`,R=(x,y,w,h,f,r=0,t='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${t}/>`,L=(d,c,w=4)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const K='#2b1030';
 const eyes=(c=K)=>E(86,100,4.5,5.5,c)+E(114,100,4.5,5.5,c)+E(87.5,98,1.5,1.5,'#fff')+E(115.5,98,1.5,1.5,'#fff');
@@ -259,8 +259,3 @@ const ICON=[
  ()=>E(100,182,46,38,'#7a4a2b')+E(44,132,19,26,'#7a4a2b')+E(82,96,19,28,'#7a4a2b')+E(122,96,19,28,'#7a4a2b')+E(158,132,19,26,'#7a4a2b'),
  ()=>P('M24 150H176Q172 226 100 230Q28 226 24 150Z','#d1263a')+E(100,150,76,18,'#ffe98a')+L('M70 116q-12-14 0-28t0-28M100 110q-12-14 0-28t0-28M130 116q-12-14 0-28t0-28','#fff',7)];
 const draw=c=>{const a=C.find(x=>x.name===c.n);return svg(a?a.draw():(ICON[c.t]||ICON[1])())};
-const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/^(voce |vc )?(eu )?(sou |e |eh )?(o |a |os |as |um |uma )?/,'').trim();
-const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]};
-const same=(g,t)=>g===t||/\d$|\bi+$/.test(t)===false&&t.length>4&&dist(g,t)<=(t.length>8?2:1);
-/* um palpite que é exatamente outra carta nunca vale por semelhança */
-const right=(g,c)=>{g=norm(g);if(!g)return false;const own=[c.n,...c.a].map(norm);if(own.includes(g))return true;if(DECK.some(d=>d.n!==c.n&&[d.n,...d.a].some(t=>norm(t)===g)))return false;return own.some(t=>same(g,t))};

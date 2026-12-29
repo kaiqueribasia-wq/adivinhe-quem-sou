@@ -6,9 +6,10 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[x%24]).join('');
 const mix=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const pt=n=>n+(n===1?' ponto':' pontos'),GUESSES=3;
+const pt=n=>n+(n===1?' ponto':' pontos'),SHOW=6000;
 
 const me=load('aqs-eu',{});me.id||=rid(10);save('aqs-eu',me);
+let face='',nextAt=0;
 let st=null,host=false,code='',H=null,endsAt=0,joinT=0,lastSeen=0,note='';
 /* H (só no administrador): {used, own, kicked, seq} */
 
@@ -66,25 +67,12 @@ function apply(a){
   const was=p.on;H.seen[a.p]=Date.now();p.on=true;if(!was||p.n!==n){p.n=n;changed()}return;
  }
  if(!p)return;H.seen[a.p]=Date.now();
- if(a.t==='bye'){st.players=st.players.filter(x=>x!==p);if(st.phase==='round'&&(st.star===a.p||!guessers().length))return finish(null);return changed()}
- if(st.phase!=='round')return;
- const x=String(a.x||'').trim().slice(0,90),isStar=a.p===st.star;
- if(isStar){
-  if(a.t==='r'){const q=st.log.find(l=>l.k==='q'&&l.i===a.i);if(q&&['Sim','Não','Mais ou menos'].includes(a.v))q.a=a.v}
-  else if(a.t==='c'&&st.clues<st.card.c.length)st.log.push({k:'c',x:st.card.c[st.clues++]});
-  else if(a.t==='s'&&!st.swapped&&!st.log.length){st.swapped=true;deal()}
-  else return;
-  return changed();
- }
- if(!x)return;
- if(a.t==='q'){if(right(x,st.card))return finish(p);st.log.push({k:'q',i:rid(6),n:p.n,x,a:''})}
- else if(a.t==='g'&&p.g<GUESSES){
-  p.g++;if(right(x,st.card))return finish(p);
-  st.log.push({k:'g',n:p.n,x});if(guessers().every(y=>y.g>=GUESSES))return finish(null);
- }else return;
- st.log=st.log.slice(-60);changed();
+ if(a.t==='bye'){st.players=st.players.filter(x=>x!==p);if(st.phase==='round'&&(st.star===a.p||!st.players.some(x=>x.on&&x.id!==st.star)))return finish(null,'saiu da sala');return changed()}
+ if(st.phase!=='round'||a.p!==st.star||a.i!==st.i)return;
+ /* só o aparelho de quem está na vez manda: mostrou a carta (o tempo começa), acertou ou finalizou */
+ if(a.t==='go'&&!st.go){st.go=true;endsAt=Date.now()+st.cfg.mi*60000;changed()}
+ else if(a.t==='v')finish(a.ok?p:null,'não acertou');
 }
-const guessers=()=>st.players.filter(p=>p.on&&p.id!==st.star);
 function deal(){
  let c=pool(st.cfg),f=c.filter(x=>!H.used.includes(x.n));if(!f.length){H.used=[];f=c}
  st.card=mix(f)[0];H.used.push(st.card.n);
@@ -92,19 +80,21 @@ function deal(){
 function newRound(){
  const on=st.players.filter(p=>p.on);if(on.length<2){note='É preciso ter pelo menos 2 pessoas conectadas.';return render()}
  const s=on.reduce((a,b)=>b.turns<a.turns?b:a);
- s.turns++;st.star=s.id;st.i++;st.players.forEach(p=>p.g=0);
- Object.assign(st,{phase:'round',clues:0,log:[],swapped:false,win:null});deal();
+ s.turns++;st.star=s.id;st.i++;
+ Object.assign(st,{phase:'round',go:false,win:null});deal();
  endsAt=Date.now()+st.cfg.mi*60000;note='';changed();
 }
-function finish(p){
- st.win=null;
- if(p){const v=Math.max(4,10-2*st.clues);p.pts+=v;st.win={id:p.id,n:p.n,v};const s=star();if(s)s.pts+=5}
- st.past.push({n:st.card.n,t:st.card.t,w:p?p.n:''});st.phase='reveal';changed();
+function finish(p,why=''){
+ st.win=null;st.why=why;
+ if(p){p.pts++;st.win={id:p.id,n:p.n}}
+ st.past.push({n:st.card.n,t:st.card.t,w:star()?.n||'',ok:!!p});st.phase='reveal';nextAt=Date.now()+SHOW;changed();
 }
+function next(){nextAt=Date.now()+SHOW;if(st.i>=st.total){st.phase='end';changed()}else newRound();scrollTo(0,0)}
 setInterval(()=>{
  if(host&&st){
   let ch=false;for(const p of st.players){const on=p.id===me.id||Date.now()-(H.seen[p.id]||0)<16000;if(on!==p.on){p.on=on;ch=true}}
-  if(st.phase==='round'&&Date.now()>=endsAt)return finish(null);
+  if(st.phase==='round'&&Date.now()>=endsAt)return finish(null,'ficou sem tempo');
+  if(st.phase==='reveal'){nextAt||=Date.now()+SHOW;if(Date.now()>=nextAt)return next()}
   if(ch)changed();
  }
  tick();bar();
@@ -131,7 +121,7 @@ function setName(){const n=$('nome').value.trim();if(!n){$('err').textContent='E
 async function create(){
  if(!setName())return;
  code=rid(5);host=true;H={used:[],own:load('aqs-tema',[]),kicked:[],seen:{}};
- st={code,phase:'lobby',admin:me.id,seq:0,i:0,past:[],kicked:H.kicked,cfg:load('aqs-cfg',{th:'todos',ty:[],lv:1,mi:3,tr:1}),players:[{id:me.id,n:me.name,pts:0,g:0,on:true,turns:0}]};
+ st={code,phase:'lobby',admin:me.id,seq:0,i:0,past:[],kicked:H.kicked,cfg:load('aqs-cfg',{th:'todos',ty:[],lv:1,mi:3,tr:2}),players:[{id:me.id,n:me.name,pts:0,g:0,on:true,turns:0}]};
  $('own').value=H.own.join('\n');enterRoom();render();
 }
 function join(){
@@ -159,9 +149,10 @@ function render(){
  $('stage').hidden=v==='end'||v==='lobby';
  if(v==='home')$('enter').textContent='Entrar na sala';
  /* palco */
- const card=st?.card&&(v==='round'||v==='reveal')?st.card:homeCard,lit=v==='reveal'||v==='round'&&mine;
+ const card=st?.card&&(v==='round'||v==='reveal')?st.card:homeCard,lit=v==='reveal'||v==='round'&&!mine;
+ if(face&&(v!=='round'||!mine||face!==st.i&&face!=='c'))face='';showFace(mine&&v==='round');
  if(drawn!==card.n){drawn=card.n;$('who').innerHTML=draw(card)}
- const o=lit?40:v==='home'?20:!card.c.length?0:st.clues/card.c.length*27;
+ const o=lit?40:v==='home'?20:0;
  $('cl').style.transform=`translateX(-${o*2}%)`;$('cr').style.transform=`translateX(${o*2}%)`;
  $('who').className=lit?'':'dark';$('q').hidden=lit||v!=='round'||o>12;
  $('stage').setAttribute('aria-label',lit?'No palco: '+card.n:'Alguém atrás da cortina');
@@ -178,7 +169,7 @@ function render(){
    chips('ths',TH.map(([k,t])=>[k,t,c.th===k]));
    chips('tys',[['-1','Tudo',!c.ty.length],...TY.map((t,i)=>[i,t,c.ty.includes(i),!c.ty.includes(i)&&!cnt({ty:[i]})])]);
    chips('lvs',LV.map((t,i)=>[i,t,c.lv===i]));
-   chips('mis',[2,3,5,8].map(n=>[n,n+' min',c.mi===n]));chips('trs',[1,2,3].map(n=>[n,n,c.tr===n]));
+   chips('mis',[2,3,5,8].map(n=>[n,n+' min',c.mi===n]));chips('trs',[1,2,3,5].map(n=>[n,n,c.tr===n]));
    $('ownbox').hidden=!own;$('tybox').hidden=$('lvbox').hidden=own;
    const n=pool(c).length,on=st.players.filter(p=>p.on).length;
    $('start').disabled=on<2||n<(own?on*c.tr:1);
@@ -186,30 +177,39 @@ function render(){
   }
  }
  if(v==='round'){
-  const c=st.card,sn=star()?.n||'',ty=TY[c.t],my=P_(me.id),val=Math.max(4,10-2*st.clues),left=GUESSES-(my?.g||0);
-  $('cnum').textContent=mine?`Rodada ${st.i} de ${st.total}. Você é:`:`Rodada ${st.i} de ${st.total}${ty?', tipo: '+ty.toLowerCase():''}. Vale ${pt(val)}`;
-  $('ctext').textContent=mine?c.n:`Quem ${sn} é?`;
-  $('starbox').hidden=!mine;$('starbox').style.display=mine?'':'none';$('askbox').style.display=mine?'none':'grid';
-  $('give').hidden=st.clues>=c.c.length;$('give').textContent=`Dar uma dica: “${c.c[st.clues]||''}”`;$('swap').hidden=st.swapped||st.log.length>0;
-  $('guess').textContent=left?`Chutar (${left} ${left===1?'chance':'chances'})`:'Sem chutes';$('guess').disabled=!left;
-  $('msg').textContent=note||(mine&&!st.log.length?'Não conte a ninguém. Responda às perguntas que aparecerem aqui.':'');
-  put('feed',[...st.log].reverse().map(l=>l.k==='c'?`<li class="c">Dica: ${esc(l.x)}</li>`:l.k==='g'?`<li><b>${esc(l.n)}</b> chutou “${esc(l.x)}” e errou.</li>`:`<li><b>${esc(l.n)}:</b> ${esc(l.x)} ${l.a?`<b class="a">${esc(l.a)}</b>`:mine?`<div class="row">${['Sim','Não','Mais ou menos'].map(a=>`<button data-i="${esc(l.i)}" data-a="${a}">${a}</button>`).join('')}</div>`:''}</li>`).join(''));
+  const sn=star()?.n||'';
+  $('cnum').textContent=mine?'':`Rodada ${st.i} de ${st.total}. ${sn} é:`;$('ctext').textContent=mine?'':st.card.n;
+  $('chow').textContent=`Não conte para ${sn}! Responda às perguntas só com sim ou não.`;
   $('skip').hidden=!adm;
  }
  if(v==='reveal'){
   const w=st.win;$('verdict').className=w?'':'no';
-  $('verdict').textContent=w?`${w.id===me.id?'Você acertou':w.n+' acertou'} e ganhou ${pt(w.v)}. ${star()?`Quem era o personagem ganhou 5.`:''}`:'Ninguém descobriu. Era…';
+  $('verdict').textContent=w?`${w.id===me.id?'Você acertou':w.n+' acertou'} e ganhou 1 ponto.`:st.star===me.id?`Você ${st.why||'não acertou'}. Você era…`:`${star()?.n||'O jogador'} ${st.why||'não acertou'}. Era…`;
   $('name').textContent=st.card.n;$('fact').textContent=st.card.f||st.card.c.at(-1)||'';rank('rank1');
-  $('next').hidden=!adm;$('next').textContent=st.i>=st.total?'Ver o resultado':'Próxima rodada';$('wait').hidden=adm&&!note;$('wait').textContent=adm?note:'Esperando o administrador continuar.';
+  $('next').hidden=!adm;$('next').textContent=st.i>=st.total?'Ver o resultado':'Próximo jogador';$('wait').hidden=adm&&!note;$('wait').textContent=adm?note:st.i>=st.total?'O resultado já vai aparecer.':'O próximo jogador já vai começar.';
  }
  if(v==='end'){
   const top=Math.max(...st.players.map(p=>p.pts)),w=st.players.filter(p=>p.pts===top);
   $('dt').textContent=!top?'Ninguém pontuou':w.length>1?'Deu empate!':w[0].id===me.id?'Você venceu!':`${w[0].n} venceu!`;rank('rank2',true);
-  put('list',st.past.map(p=>`<div><span>${draw(p)}</span><b>${esc(p.n)}</b>${p.w?esc(p.w)+' acertou':'Ninguém acertou'}</div>`).join(''));
+  put('list',st.past.map(p=>`<div><span>${draw(p)}</span><b>${esc(p.n)}</b>${esc(p.w)+(p.ok?' acertou':' não acertou')}</div>`).join(''));
   $('again').hidden=!adm;$('wait2').hidden=adm;
  }
 }
 
+/* ---------- celular virado para os amigos ---------- */
+let secs=0,cT=0;
+/* face: '' antes de mostrar, 'c' na contagem, número da rodada com a carta à mostra */
+function showFace(on=st?.phase==='round'&&st.star===me.id){
+ $('face').hidden=!on;if(!face){clearInterval(cT);cT=0}
+ if(!on){$('fname').textContent='';return}
+ const open=face===st.i;$('turn').hidden=!!face;$('fbtn').hidden=!open;
+ $('ftop').textContent=open?'':face?'Vire a tela para os amigos, sem olhar':'Toque no botão e vire o celular para os amigos. A carta aparece em 5 segundos.';
+ $('ftop').hidden=open;$('fname').textContent=open?st.card.n:face?secs:'É a sua vez!';fit();
+}
+/* o maior tamanho em que nenhuma palavra quebra e tudo cabe na tela */
+function fit(){const f=$('face'),n=$('fname');if(f.hidden)return;let z=Math.min(220,innerHeight*.4);do n.style.fontSize=z+'px';while((n.scrollWidth>n.clientWidth||f.scrollHeight>f.clientHeight)&&(z-=4)>28)}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
+$('turn').onclick=()=>{face='c';secs=5;clearInterval(cT);cT=setInterval(()=>{if(--secs<=0){clearInterval(cT);if(st?.phase==='round'){face=st.i;act({t:'go',i:st.i})}}showFace()},1000);showFace();wake()};
 /* ---------- botões ---------- */
 $('create').onclick=create;$('enter').onclick=join;
 $('code').onkeydown=$('nome').onkeydown=e=>{if(e.key==='Enter')$('code').value?join():0};
@@ -226,14 +226,11 @@ pick('lvs',(c,v)=>{c.lv=+v;c.ty=c.ty.filter(t=>pool({...c,ty:[t]}).length)});
 pick('mis',(c,v)=>c.mi=+v);pick('trs',(c,v)=>c.tr=+v);
 $('own').oninput=()=>{H.own=[...new Set($('own').value.split('\n').map(x=>x.trim().slice(0,40)).filter(Boolean))].slice(0,200);save('aqs-tema',H.own);render()};
 $('start').onclick=()=>{const n=st.players.filter(p=>p.on).length;st.total=n*st.cfg.tr;st.i=0;st.past=[];st.players.forEach(p=>{p.pts=0;p.turns=0});st.players=mix(st.players);newRound();scrollTo(0,0)};
-$('next').onclick=()=>{if(st.i>=st.total){st.phase='end';changed()}else newRound();scrollTo(0,0)};
+$('next').onclick=next;
 $('again').onclick=()=>{st.phase='lobby';st.card=null;changed();scrollTo(0,0)};
-$('skip').onclick=()=>finish(null);
+$('skip').onclick=()=>finish(null,'passou a vez');
 $('leave').onclick=()=>{if(!host)act({t:'bye'});quit(host?'Você fechou a sala.':'')};
-$('give').onclick=()=>act({t:'c'});$('swap').onclick=()=>act({t:'s'});
-$('feed').onclick=e=>{const{i,a}=e.target.dataset;if(a)act({t:'r',i,v:a})};
-const say=t=>{const x=$('say').value.trim();if(!x){note='Escreva uma pergunta ou um nome.';return render()}if(!online()&&!host)return bar();$('say').value='';note='';act({t,x});render();$('say').focus()};
-$('ask').onclick=()=>say('q');$('guess').onclick=()=>say('g');$('say').onkeydown=e=>{if(e.key==='Enter')say('q')};
+$('fbtn').onclick=e=>{const k=e.target.dataset.ok;if(k&&st?.phase==='round')act({t:'v',i:st.i,ok:k==='1'})};
 
 /* ---------- início: volta à sala depois de recarregar ---------- */
 $('nome').value=me.name||'';
