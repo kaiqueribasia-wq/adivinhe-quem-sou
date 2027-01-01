@@ -22,6 +22,7 @@ button[aria-pressed=true],.go{background:var(--red);color:#fff;border-color:var(
 .num{display:flex;gap:8px;margin-top:6px}.num input{flex:1}.num button{min-height:66px;width:56px;padding:0;color:var(--ink)}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}.opts button{padding:0 4px}
 .top{display:flex;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:12px}
+.gr{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 0;gap:6px}.gr button{font-size:14px;padding:0;color:var(--ink)}.gr button[aria-pressed=true]{color:#fff}#cheio{text-align:center;font-weight:700;margin:8px 0 0}#cheio:empty{display:none}
 #rcode{font-size:60px;font-weight:900;letter-spacing:.08em;line-height:1.1;text-align:center}
 .alvo{display:block;width:min(64vw,250px);margin:16px auto}
 ul,ol{list-style:none;margin:0;padding:0}
@@ -52,7 +53,7 @@ li.ganhou{background:var(--red);color:#fff}
 
 <section id="game" hidden><div class="top"><span id="qn"></span><span id="meta"></span></div>
 <h1 id="tit"></h1><p id="sub"></p>
-<div class="card" id="box"><label for="val" id="vl"></label><div class="num"><button id="sinal" aria-label="Trocar sinal, positivo ou negativo">+/−</button><input class="big" id="val" inputmode="decimal" maxlength="16" autocomplete="off" enterkeyhint="send"></div><button class="wide go" id="send"></button><p id="st" role="status"></p></div>
+<div class="card" id="box"><label for="val" id="vl"></label><div class="num"><button id="sinal" aria-label="Trocar sinal, positivo ou negativo">+/−</button><input class="big" id="val" inputmode="decimal" maxlength="16" autocomplete="off" enterkeyhint="send"></div><div class="opts gr" id="gr" role="group" aria-label="Grandeza do número"></div><p id="cheio"></p><button class="wide go" id="send"></button><p id="st" role="status"></p></div>
 <div id="result"><ul id="gs"></ul></div>
 <div id="ctl"><button class="wide go" id="outra">Ler outra pergunta desta carta</button><button class="wide" id="passa"></button><button class="wide quiet" id="corr">Corrigir a resposta</button></div>
 <button class="wide quiet" id="anula">Anular esta pergunta</button>
@@ -63,4 +64,4 @@ li.ganhou{background:var(--red);color:#fff}
 <button class="wide go" id="again">Jogar de novo</button><button class="wide" id="cont">Continuar sem limite</button><p id="wait2">Quem criou a sala pode começar outra partida.</p></section>
 <button class="wide quiet" id="leave" hidden>Sair da sala</button>
 </main>
-<script src="mqtt.min.js?v=1"></script><script src="jogo.js?v=1"></script></body></html>
+<script src="mqtt.min.js?v=1"></script><script src="jogo.js?v=2"></script></body></html>

@@ -6,8 +6,13 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('mosca-'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('mosca-'+k,JSON.stringify(v))}catch{}};
 const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[x%24]).join('');
 const pt=n=>n+(n===1?' ponto':' pontos');
-/* "1.500" = 1500; "3,5" = 3.5 */
-const num=s=>{s=String(s??'').replace(/\s/g,'');if(!s)return NaN;
+/* grandezas: [chave, plural, singular, valor] */
+const GR=[['mil','mil','mil',1e3],['milh','milhões','milhão',1e6],['bilh','bilhões','bilhão',1e9],['trilh','trilhões','trilhão',1e12]];
+/* separa "1,5 milhões" em ["1,5", grandeza] */
+const parte=s=>{s=String(s??'').trim();const m=/^(.*?)\s*(mil|(milh|bilh|trilh)(ão|ões))$/i.exec(s);return m?[m[1],GR.find(g=>g[0]===(m[3]||'mil').toLowerCase())]:[s]};
+/* "1.500" = 1500; "3,5" = 3.5; "1,5 milhões" = 1500000 */
+const num=s=>{const [n,g]=parte(s);return g?+(simples(n)*g[3]).toPrecision(15):simples(n)};
+const simples=s=>{s=s.replace(/\s/g,'');if(!s)return NaN;
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
  return /^-?(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN};
 
@@ -96,10 +101,10 @@ function apply(a){
  if(a.q!==st.q)return;
  const ler=a.p===st.reader,adm=a.p===me.id;
  if(a.t==='g'&&st.ph==='ask'&&!ler){
-  const g=String(a.g).trim().slice(0,16);if(isNaN(num(g))||H.g[a.p]&&H.g[a.p].n>=a.n)return push();
+  const g=String(a.g).trim().slice(0,32);if(isNaN(num(g))||H.g[a.p]&&H.g[a.p].n>=a.n)return push();
   H.g[a.p]={g,n:+a.n};st.ok[a.p]=+a.n;changed();
  }else if(a.t==='r'&&ler&&(st.ph==='ask'||st.ph==='show')){
-  const v=String(a.v).trim().slice(0,16);if(isNaN(num(v))||!Object.keys(H.g).length||st.res?.r===v)return push();revela(v);
+  const v=String(a.v).trim().slice(0,32);if(isNaN(num(v))||!Object.keys(H.g).length||st.res?.r===v)return push();revela(v);
  }else if(a.t==='n'&&(ler||adm)&&st.ph==='show'){
   if(a.passa&&acabou()){st.ph='end';changed();scrollTo(0,0)}else pergunta(a.passa?depois(st.reader):st.reader);
  }else if(a.t==='k'&&(ler||adm)&&st.ph==='ask')pergunta(a.passa?depois(st.reader):st.reader,true);
@@ -163,7 +168,10 @@ function rank(i){
  const s=[...st.players].sort((a,b)=>b.pts-a.pts),m=st.cfg.t==='pontos'?st.cfg.v:Math.max(1,s[0].pts);
  put(i,s.map(p=>`<li class="${p.id===me.id?'eu':''} ${p.on?'':'off'}"><i style="width:${Math.min(100,+p.pts/m*100)}%"></i><span>${1+s.filter(x=>x.pts>p.pts).length}º</span><span class="n">${esc(p.n)}${p.id===me.id?' (você)':''}${p.on?'':' (fora do ar)'}</span><b>${+p.pts}</b></li>`).join(''));
 }
-let campo='';
+let campo='',gr='';
+/* o campo guarda o número e gr a grandeza escolhida; juntos viram o texto enviado */
+const valor=()=>{const x=$('val').value.trim(),g=GR.find(g=>g[0]===gr),n=simples(x);return !g||isNaN(n)?x:x+' '+(Math.abs(n)<2?g[2]:g[1])};
+const poe=s=>{const [n,g]=parte(s);$('val').value=n;gr=g?g[0]:''};
 function render(){
  const v=st?st.ph:'home',jogo=v==='ask'||v==='show';
  show('home',v==='home');show('lobby',v==='lobby');show('game',jogo);show('end',v==='end');show('leave',!!st);
@@ -184,7 +192,7 @@ function render(){
  }
  if(jogo){
   const ler=st.reader===me.id,leitor=nm(st.reader),n=Object.keys(st.ok).length,tot=st.players.filter(p=>p.id!==st.reader&&(p.on||st.ok[p.id])).length,ask=v==='ask';
-  const chave=st.code+st.q+ler+ask;if(campo!==chave){campo=chave;corrige=false;$('val').value=ask&&!ler&&st.ok[me.id]&&meu?.q===st.q&&meu.code===st.code?meu.g:''}
+  const chave=st.code+st.q+ler+ask;if(campo!==chave){campo=chave;corrige=false;poe(ask&&!ler&&st.ok[me.id]&&meu?.q===st.q&&meu.code===st.code?meu.g:'')}
   txt('qn','Pergunta '+st.n);relogio();
   if(ask){txt('tit',ler?'Você lê a carta':'Qual é o seu palpite?');txt('sub',ler?'Leia a pergunta em voz alta e espere os palpites.':`${leitor} está lendo a carta.`)}
   else{const g=st.res.g.find(x=>x.id===me.id);txt('tit','Resposta: '+st.res.r);
@@ -210,7 +218,9 @@ function render(){
  }
 }
 function botao(){
- if(!st)return;const ler=st.reader===me.id,x=$('val').value.trim();
+ if(!st)return;const ler=st.reader===me.id,x=valor(),n=num(x);
+ put('gr',GR.map(g=>`<button data-v="${g[0]}" aria-pressed="${gr===g[0]}">${g[1]}</button>`).join(''));
+ txt('cheio',gr&&!isNaN(n)?'= '+n.toLocaleString('pt-BR',{maximumFractionDigits:6}):'');
  $('send').disabled=isNaN(num(x))||(ler?!Object.keys(st.ok).length||pend?.t==='r'||st.res?.r===x:(st.ok[me.id]||pend?.t==='g')&&meu?.q===st.q&&meu.g===x);
 }
 
@@ -233,12 +243,13 @@ $('first').onchange=()=>{st.reader=$('first').value;changed()};
 $('start').onclick=()=>{H.past=[];st.n=0;soma();endsAt=Date.now()+st.cfg.v*6e4;wake();pergunta(st.reader)};
 $('val').oninput=botao;$('val').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
 $('sinal').onclick=()=>{const i=$('val');i.value=i.value.startsWith('-')?i.value.slice(1):'-'+i.value;i.focus();botao()};
+$('gr').onclick=e=>{const v=e.target.dataset.v;if(v){gr=gr===v?'':v;botao()}};
 $('send').onclick=()=>{
- const x=$('val').value.trim();if(isNaN(num(x)))return;$('val').blur();
+ const x=valor();if(isNaN(num(x)))return;$('val').blur();
  if(st.reader===me.id){corrige=false;act({t:'r',q:st.q,v:x})}
  else{meu={code:st.code,q:st.q,g:x};save('palpite',meu);act({t:'g',q:st.q,g:x,n:Date.now()})}
 };
-$('corr').onclick=()=>{corrige=true;$('val').value=st.res.r;render();$('val').focus()};
+$('corr').onclick=()=>{corrige=true;poe(st.res.r);render();$('val').focus()};
 $('outra').onclick=()=>act({t:'n',q:st.q,passa:false});$('passa').onclick=()=>act({t:'n',q:st.q,passa:true});
 dois('anula',()=>act({t:'k',q:st.q,passa:false}));dois('troca',()=>act({t:'k',q:st.q,passa:true}));
 dois('fim',()=>{st.ph='end';changed();scrollTo(0,0)});
