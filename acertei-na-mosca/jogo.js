@@ -76,7 +76,9 @@ const soma=()=>{for(const p of st.players)p.pts=H.past.reduce((t,r)=>t+(r[p.id]|
  st.meta=st.cfg.t==='pontos'&&st.players.some(p=>p.pts>=st.cfg.v)};
 const acabou=()=>st.meta||st.cfg.t==='tempo'&&(host?Date.now()>=endsAt:st.left<=0||Date.now()>=endsAt);
 const depois=id=>{const a=st.players,i=a.findIndex(p=>p.id===id);for(let k=1;k<=a.length;k++){const p=a[(i+k+a.length)%a.length];if(p.on&&p.id!==id)return p.id}return id};
-function pergunta(reader,anulada){st.reader=reader;st.q++;if(!anulada)st.n++;st.ph='ask';st.ok={};st.res=null;H.g={};changed();scrollTo(0,0)}
+/* st.c: pergunta atual da carta, de 1 a CARTA; depois da última a carta passa */
+const CARTA=4;
+function pergunta(reader,passa,anulada){st.reader=reader;st.q++;st.c=passa?1:anulada?st.c||1:(st.c||0)+1;st.ph='ask';st.ok={};st.res=null;H.g={};changed();scrollTo(0,0)}
 function revela(v){
  if(st.ph==='show')H.past.pop();
  const p=calcula(v,H.g);H.past.push(p);soma();
@@ -106,8 +108,9 @@ function apply(a){
  }else if(a.t==='r'&&ler&&(st.ph==='ask'||st.ph==='show')){
   const v=String(a.v).trim().slice(0,32);if(isNaN(num(v))||!Object.keys(H.g).length||st.res?.r===v)return push();revela(v);
  }else if(a.t==='n'&&(ler||adm)&&st.ph==='show'){
-  if(a.passa&&acabou()){st.ph='end';changed();scrollTo(0,0)}else pergunta(a.passa?depois(st.reader):st.reader);
- }else if(a.t==='k'&&(ler||adm)&&st.ph==='ask')pergunta(a.passa?depois(st.reader):st.reader,true);
+  const passa=!!a.passa||st.c>=CARTA;
+  if(passa&&acabou()){st.ph='end';changed();scrollTo(0,0)}else pergunta(passa?depois(st.reader):st.reader,passa);
+ }else if(a.t==='k'&&(ler||adm)&&st.ph==='ask')pergunta(a.passa?depois(st.reader):st.reader,!!a.passa,true);
 }
 setInterval(()=>{
  if(host&&st){
@@ -140,7 +143,7 @@ function setName(){const n=$('nome').value.trim();if(!n){$('err').textContent='E
 function create(){
  if(!setName())return;
  code=rid(5);host=true;H={past:[],g:{},kicked:[],seen:{}};
- st={code,ph:'lobby',admin:me.id,reader:me.id,seq:0,q:0,n:0,ok:{},res:null,kicked:H.kicked,cfg:load('cfg',{t:'pontos',v:30}),players:[{id:me.id,n:me.name,pts:0,on:true}]};
+ st={code,ph:'lobby',admin:me.id,reader:me.id,seq:0,q:0,c:0,ok:{},res:null,kicked:H.kicked,cfg:load('cfg',{t:'pontos',v:30}),players:[{id:me.id,n:me.name,pts:0,on:true}]};
  enterRoom();render();
 }
 function join(){
@@ -193,7 +196,7 @@ function render(){
  if(jogo){
   const ler=st.reader===me.id,leitor=nm(st.reader),n=Object.keys(st.ok).length,tot=st.players.filter(p=>p.id!==st.reader&&(p.on||st.ok[p.id])).length,ask=v==='ask';
   const chave=st.code+st.q+ler+ask;if(campo!==chave){campo=chave;corrige=false;poe(ask&&!ler&&st.ok[me.id]&&meu?.q===st.q&&meu.code===st.code?meu.g:'')}
-  txt('qn','Pergunta '+st.n);relogio();
+  txt('qn',`Pergunta ${st.c||1} de ${CARTA}`);relogio();
   if(ask){txt('tit',ler?'Você lê a carta':'Qual é o seu palpite?');txt('sub',ler?'Leia a pergunta em voz alta e espere os palpites.':`${leitor} está lendo a carta.`)}
   else{const g=st.res.g.find(x=>x.id===me.id);txt('tit','Resposta: '+st.res.r);
    txt('sub',ler?'Os pontos já foram somados.':!g?'Você não deu palpite nesta.':['Não foi desta vez.','Segundo mais perto: você ganhou 1 ponto.',,'Você chegou mais perto: 3 pontos.',,'Na mosca! Você ganhou 5 pontos.'][g.v]||'')}
@@ -205,9 +208,9 @@ function render(){
   txt('st',ler?(ask?`${n} de ${tot} já ${n===1?'deu':'deram'} o palpite.`:''):pend?.t==='g'?'Enviando…':sent?`Palpite enviado: ${meu?.q===st.q?meu.g:'ok'}. Dá para mudar até ${leitor} revelar.`:'');
   show('result',!ask);
   if(!ask)put('gs',st.res.g.map(x=>`<li class="${+x.v===5?'ganhou':''} ${x.id===me.id?'eu':''}"><span class="n">${esc(x.n)}</span><span>${esc(x.g)}</span><b>+${+x.v}</b></li>`).join(''));
-  show('ctl',!ask&&(ler||host));show('corr',ler&&!corrige);show('anula',ask&&ler);show('troca',ask&&host&&!ler);show('fim',host);
+  show('ctl',!ask&&(ler||host));const ult=st.c>=CARTA;show('outra',!ult);$('passa').className='wide '+(ult?'go':'quiet');show('corr',ler&&!corrige);show('anula',ask&&ler);show('troca',ask&&host&&!ler);show('fim',host);
   const prox=(()=>{const a=st.players,i=a.findIndex(p=>p.id===st.reader);for(let k=1;k<a.length;k++){const p=a[(i+k)%a.length];if(p.on)return p.n}return leitor})();
-  txt('passa',acabou()?'Terminar a carta e ver o resultado':`Passar a carta para ${prox}`);
+  txt('passa',acabou()?ult?'Ver o resultado':'Terminar a carta e ver o resultado':ult?`Passar a carta para ${prox}`:`Passar a carta antes, para ${prox}`);
   if(!ask&&!ler&&!host)$('sub').textContent+=` Esperando ${leitor} continuar.`;
   rank('rank1');
  }
@@ -240,7 +243,7 @@ $('tipo').onclick=e=>{const v=e.target.dataset.v;if(v){st.cfg={t:v,v:30};$('outr
 $('valor').onclick=e=>{const v=+e.target.dataset.v;if(v){st.cfg.v=v;$('outro').value='';cfg()}};
 $('outro').oninput=()=>{const v=parseInt($('outro').value,10);st.cfg.v=v>0?Math.min(v,999):30;cfg()};
 $('first').onchange=()=>{st.reader=$('first').value;changed()};
-$('start').onclick=()=>{H.past=[];st.n=0;soma();endsAt=Date.now()+st.cfg.v*6e4;wake();pergunta(st.reader)};
+$('start').onclick=()=>{H.past=[];soma();endsAt=Date.now()+st.cfg.v*6e4;wake();pergunta(st.reader,true)};
 $('val').oninput=botao;$('val').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
 $('sinal').onclick=()=>{const i=$('val');i.value=i.value.startsWith('-')?i.value.slice(1):'-'+i.value;i.focus();botao()};
 $('gr').onclick=e=>{const v=e.target.dataset.v;if(v){gr=gr===v?'':v;botao()}};
@@ -255,7 +258,7 @@ dois('anula',()=>act({t:'k',q:st.q,passa:false}));dois('troca',()=>act({t:'k',q:
 dois('fim',()=>{st.ph='end';changed();scrollTo(0,0)});
 dois('leave',()=>{if(host)net.send('/s',{fechou:true});else net.send('/a',{t:'bye',p:me.id});quit(host?'Você fechou a sala.':'')});
 $('again').onclick=()=>{st.ph='lobby';st.reader=depois(st.reader);changed();scrollTo(0,0)};
-$('cont').onclick=()=>{st.cfg={t:'livre',v:30};st.meta=false;pergunta(depois(st.reader))};
+$('cont').onclick=()=>{st.cfg={t:'livre',v:30};st.meta=false;pergunta(depois(st.reader),true)};
 
 /* ---------- início: volta à sala depois de recarregar ---------- */
 $('nome').value=me.name||'';
