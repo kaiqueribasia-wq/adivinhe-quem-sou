@@ -149,10 +149,10 @@ function join(){
  code=c;host=false;st=null;$('enter').disabled=$('create').disabled=true;$('enter').textContent='Procurando a sala…';enterRoom();
  joinT=setTimeout(()=>quit(online()?'Não achei essa sala. Confira o código e se quem criou está com o jogo aberto.':'Não consegui conectar. Confira a internet e tente de novo.'),20000);
 }
-function enterRoom(){history.replaceState(null,'','#'+code);save('dentro',{code,at:Date.now()});downAt=0;pend=null;wake();net.open(code);scrollTo(0,0)}
+function enterRoom(){history.replaceState(null,'',location.pathname+location.search+'#'+code);save('dentro',{code,at:Date.now()});downAt=0;pend=null;wake();net.open(code);scrollTo(0,0)}
 function quit(m=''){
  clearTimeout(joinT);if(host)save('sala',null);save('dentro',null);const cl=net.cl;net.cl=[];setTimeout(()=>cl.forEach(c=>c.end(true)),500);
- lock?.release?.().catch(()=>{});code='';host=false;st=null;pend=null;$('enter').disabled=$('create').disabled=false;$('enter').textContent='Entrar na sala';history.replaceState(null,'',location.pathname);bar();render();$('err').textContent=m;
+ lock?.release?.().catch(()=>{});code='';host=false;st=null;pend=null;$('enter').disabled=$('create').disabled=false;$('enter').textContent='Entrar na sala';history.replaceState(null,'',location.pathname+location.search);bar();render();$('err').textContent=m;
 }
 
 /* ---------- tela ---------- */
@@ -264,4 +264,12 @@ if(/^[A-Z]{5}$/.test(hc))$('code').value=hc;
 if(sv?.st&&sv.st.code===hc&&Date.now()-sv.at<216e5){({st,H,endsAt}=sv);host=true;code=hc;enterRoom()}
 else if(inn?.code===hc&&hc&&me.name&&Date.now()-inn.at<216e5)join();
 render();
+
+/* ---------- versão nova: o navegador pode guardar a página antiga por alguns minutos ---------- */
+const ver=t=>/jogo\.js\?v=(\d+)/.exec(t)?.[1],minha=ver(document.documentElement.innerHTML);
+const confere=async()=>{try{
+ const v=ver(await (await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'})).text());
+ if(v&&+v>+minha&&location.search!=='?v='+v)location.replace(location.pathname+'?v='+v+location.hash);
+}catch{}};
+confere();document.addEventListener('visibilitychange',()=>{if(!document.hidden)confere()});
 }
